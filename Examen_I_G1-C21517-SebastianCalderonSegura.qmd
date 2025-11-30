@@ -1,0 +1,215 @@
+---
+title: "Examen_I_G1-C21517-SebastianCalderonSegura"
+author: "Sebastián Calderón Segura"
+format: html
+editor: visual
+---
+
+Link del repositorio: https://github.com/Secalse/Examen2_Herramientas 
+Evidencia de los commits generados: 
+
+```{r}
+knitr::include_graphics("evidencia.png")
+```
+
+
+# 1. Carga del documento
+
+```{r}
+moras <- read.table("moras.txt", header = TRUE, sep = ",", dec = ",")
+```
+
+# 2. Resumen de 5 numeros 
+```{r}
+# columnas a resumir
+vars <- c("SALARIO", "EDAD")
+
+resumen_5_numeros <- t(sapply(moras[ , vars], function(x) c(
+  Minimo   = min(x, na.rm = TRUE),
+  Q1       = quantile(x, 0.25, na.rm = TRUE),
+  Mediana  = median(x, na.rm = TRUE),
+  Q3       = quantile(x, 0.75, na.rm = TRUE),
+  Maximo   = max(x, na.rm = TRUE),
+  Promedio = mean(x, na.rm = TRUE)
+)))
+
+resumen_5_numeros
+
+```
+# 3. Valores atipicos con Z-Score
+
+```{r}
+# Z-Score y outliers para SALARIO
+moras$SALARIO_z <- as.numeric(scale(moras$SALARIO))
+moras$SALARIO_outlier <- abs(moras$SALARIO_z) > 1.96
+
+# Z-Score y outliers para EDAD
+moras$EDAD_z <- as.numeric(scale(moras$EDAD))
+moras$EDAD_outlier <- abs(moras$EDAD_z) > 1.96
+
+table(moras$SALARIO_outlier)
+table(moras$EDAD_outlier)
+```
+# 4. Porcentaje de valores faltantes
+```{r}
+missing_pct <- colMeans(is.na(moras)) * 100
+missing_pct
+```
+# 5. Imputar valores faltantes
+```{r}
+# 1) Imputar TIPO_ASEGURAMIENTO con la moda (asalariado)
+mode_tipo <- names(which.max(table(moras$TIPO_ASEGURAMIENTO, useNA = "no")))
+mode_tipo  # debería ser "asalariado" o similar
+
+moras$TIPO_ASEGURAMIENTO[is.na(moras$TIPO_ASEGURAMIENTO)] <- mode_tipo
+
+# 2) Imputar EDAD con la mediana
+moras$EDAD[is.na(moras$EDAD)] <- median(moras$EDAD, na.rm = TRUE)
+
+# 3) Imputar SALARIO con el promedio
+moras$SALARIO[is.na(moras$SALARIO)] <- mean(moras$SALARIO, na.rm = TRUE)
+```
+
+# 6. Graficos con cantidad de individuos por categoria
+
+```{r}
+# Cantidad por sexo
+barplot(table(moras$SEXO),
+        main = "Cantidad de personas por sexo",
+        xlab = "Sexo",
+        ylab = "Frecuencia")
+
+# Cantidad por tipo de aseguramiento
+barplot(table(moras$TIPO_ASEGURAMIENTO),
+        main = "Cantidad de personas por tipo de aseguramiento",
+        xlab = "Tipo de aseguramiento",
+        ylab = "Frecuencia",
+        las = 2) 
+
+# Cantidad por sector
+barplot(table(moras$SECTOR),
+        main = "Cantidad de personas por sector",
+        xlab = "Sector",
+        ylab = "Frecuencia")
+
+# Cantidad por indicador de morosidad
+barplot(table(moras$INDICADOR_MOROSO),
+        main = "Cantidad de personas morosas vs no morosas",
+        xlab = "Indicador moroso",
+        ylab = "Frecuencia")
+```
+Comentario: Los análisis de estos graficos se encuentran en el archivo de Excel.
+
+
+# 7. Graficos de porcentaje de personas morosas por clase
+
+```{r}
+cat_vars <- c(
+  "SEXO",
+  "TIPO_ASEGURAMIENTO",
+  "SECTOR",
+  "INDICADOR_ACTIVO",
+  "INDICADOR.EXTRANJERO"
+)
+```
+
+```{r}
+for (v in cat_vars) {
+  x <- moras[!is.na(moras[[v]]) & !is.na(moras$INDICADOR_MOROSO), ]
+
+  tab <- table(x[[v]], x$INDICADOR_MOROSO)
+
+  # porcentaje de morosos (SI) por categoría
+  pct_moroso <- prop.table(tab, 1)[, "SI"] * 100
+
+  # gráfico
+  barplot(pct_moroso,
+          main = paste("Porcentaje de morosos por", v),
+          xlab = v,
+          ylab = "% morosos",
+          ylim = c(0, 100))
+}
+```
+#8. Graficos de barras con color por morosidad
+
+##EDAD
+```{r}
+# Crear rangos de edad
+moras$EDAD_GR <- cut(
+  moras$EDAD,
+  breaks = c(0, 30, 40, 50, 60, Inf),
+  right  = FALSE,
+  labels = c("<30", "30-39", "40-49", "50-59", "60+")
+)
+
+# Tabla edad × morosidad
+tab_edad <- table(moras$EDAD_GR, moras$INDICADOR_MOROSO)
+
+# Gráfico de barras (color por moroso / no moroso)
+barplot(
+  t(tab_edad),
+  beside     = TRUE,
+  main       = "Morosos y no morosos por rango de edad",
+  xlab       = "Rango de edad",
+  ylab       = "Cantidad de personas",
+  legend.text = rownames(t(tab_edad)),
+  args.legend = list(x = "topright")
+)
+```
+##SALARIO
+```{r}
+# Crear rangos de salario
+moras$SALARIO_GR <- cut(
+  moras$SALARIO,
+  breaks = c(0, 300000, 600000, 900000, Inf),
+  right  = FALSE,
+  labels = c("<300k", "300k-600k", "600k-900k", "900k+")
+)
+
+# Tabla salario × morosidad
+tab_sal <- table(moras$SALARIO_GR, moras$INDICADOR_MOROSO)
+
+# Gráfico de barras (color por moroso / no moroso)
+barplot(
+  t(tab_sal),
+  beside      = TRUE,
+  main        = "Morosos y no morosos por rango de salario",
+  xlab        = "Rango de salario",
+  ylab        = "Cantidad de personas",
+  legend.text = rownames(t(tab_sal)),
+  args.legend = list(x = "topright")
+)
+```
+#10. Arbol de decisión
+
+```{r}
+library(rpart)
+library(rpart.plot)
+
+df <- moras
+
+# Eliminar identificador
+df$IDENTIFICACION <- NULL 
+
+df$INDICADOR_MOROSO <- factor(df$INDICADOR_MOROSO)
+```
+
+```{r}
+# Árbol de decisión
+tree <- rpart(
+  INDICADOR_MOROSO ~ .,
+  data  = df,
+  method = "class"
+)
+```
+
+```{r}
+rpart.plot(
+  tree,
+  type  = 2,      # nodos
+  extra = 104,    # probabilidad y clase predicha
+  under = TRUE,   # info debajo de los nodos
+  faclen = 0      # nombres completos de factores
+)
+```
+Análisis: El árbol nos dice que la gran mayoría de las personas de la base no son morosas (alrededor de ocho de cada diez). El primer corte que hace el modelo es por el tipo de aseguramiento: en uno de los grupos (ciertos tipos y convenios especiales) la morosidad es baja y allí casi todos pagan al día, mientras que en el grupo restante la proporción de morosos sube. Dentro de ese grupo más problemático, el árbol muestra que el riesgo cambia según si la persona es extranjera o no y según su salario: algunos segmentos pequeños, definidos por no ser extranjeros y tener ciertos niveles salariales, concentran una fracción alta de morosos. En resumen, el modelo señala que el riesgo de morosidad no está distribuido de forma uniforme, sino que se concentra en un conjunto reducido de clientes identificados por la combinación de tipo de aseguramiento, condición de extranjero y nivel de ingresos.
